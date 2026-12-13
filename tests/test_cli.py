@@ -355,5 +355,38 @@ class CliPriorityTests(unittest.TestCase):
         self.assertEqual(self.ids("--by-priority"), [1, 2])
 
 
+class CliDoneFilterTests(CliTests):
+    def test_list_done_filter(self):
+        for title in ("alpha", "beta", "alpha two"):
+            run("--data", self.path, "add", title)
+        self.assertEqual(run("--data", self.path, "list", "--done").stdout, "")
+        run("--data", self.path, "done", "3")
+        run("--data", self.path, "done", "1")
+        before = self.read()
+        out = run("--data", self.path, "list", "--done")
+        self.assertEqual(out.returncode, 0)
+        self.assertEqual(out.stdout, "1  [x] alpha\n3  [x] alpha two\n")
+        self.assertEqual(run("--data", self.path, "list", "--done", "--all").stdout, out.stdout)
+        self.assertEqual(
+            run("--data", self.path, "list", "--done", "--search", "TWO").stdout,
+            "3  [x] alpha two\n")
+        ids = lambda *a: [r["id"] for r in json.loads(
+            run("--data", self.path, "list", "--done", "--json", *a).stdout)]
+        self.assertEqual(ids(), [1, 3])
+        self.assertEqual(ids("--by-priority", "--search", "alpha"), [1, 3])
+        csv_out = run("--data", self.path, "list", "--done", "--csv").stdout
+        self.assertEqual(csv_out, "id,title,status\n1,alpha,done\n3,alpha two,done\n")
+        self.assertEqual(self.read(), before)
+
+    def test_list_done_empty(self):
+        run("--data", self.path, "add", "open")
+        before = self.read()
+        self.assertEqual(run("--data", self.path, "list", "--done").stdout, "")
+        self.assertEqual(run("--data", self.path, "list", "--done", "--json").stdout, "[]\n")
+        self.assertEqual(run("--data", self.path, "list", "--done", "--csv").stdout, "id,title,status\n")
+        self.assertEqual(run("--data", self.path, "list").stdout, "1  [ ] open\n")
+        self.assertEqual(self.read(), before)
+
+
 if __name__ == "__main__":
     unittest.main()
