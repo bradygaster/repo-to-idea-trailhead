@@ -16,6 +16,7 @@ changes. The upstream prompt repository is not a test target.
 `done` is idempotent: completing an already-complete task exits 0 and does not
 rewrite the file. An unknown or invalid (non-integer, non-positive) ID prints a
 `trailhead: ...` message on stderr, exits 1 and leaves the file untouched.
+
 There are no dependencies, credentials, production systems, or customer data.
 Keep this distinction accurate as features land: document what actually works,
 and leave unfinished capabilities clearly marked as planned.
