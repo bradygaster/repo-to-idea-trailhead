@@ -12,25 +12,26 @@ changes. The upstream prompt repository is not a test target.
 
 ## Current state
 
-The CLI is not implemented yet: `python3 -m trailhead` and the example commands
-below do not work. What exists is the storage layer, `trailhead/store.py`, with
-unit tests in `tests/test_store.py`.
-
-The store is a versioned JSON file (format version 1):
-
-```json
-{"version": 1, "next_id": 2, "tasks": [{"id": 1, "title": "Example", "done": false}]}
-```
-
-A missing file loads as an empty store. Invalid JSON, a missing or unsupported
-version, or malformed fields raise `StoreError` and the file is never modified.
-`next_id` only grows, so IDs are never reused. Saves write a temporary file in
-the same directory and atomically replace the store. Concurrent writers are not
-supported.
+`add` and `list` (including `list --all`) work via `python3 -m trailhead`.
+`done` is still planned; the other commands below are not yet implemented.
 
 There are no dependencies, credentials, production systems, or customer data.
 Keep this distinction accurate as features land: document what actually works,
 and leave unfinished capabilities clearly marked as planned.
+
+### Storage format
+
+Tasks live in one JSON file (default `tasks.json` in the current directory,
+or `--data PATH`):
+
+```json
+{"version": 1, "next_id": 3, "tasks": [{"id": 1, "title": "Write notes", "done": false}]}
+```
+
+A missing file is an empty store. `next_id` only grows, so IDs are never reused.
+Malformed or unsupported data is rejected with a `trailhead: ...` message on
+stderr and exit code 1, and the file is never modified. Saves are atomic.
+Concurrent writers are not supported.
 
 ## Product goal
 
