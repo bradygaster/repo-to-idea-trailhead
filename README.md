@@ -12,8 +12,8 @@ changes. The upstream prompt repository is not a test target.
 
 ## Current state
 
-`add`, `list` (including `list --all` and `list --json`), `done ID`,
-`reopen ID` and `edit ID TITLE` work via
+`add` (with `--priority`), `list` (with `--all`, `--json`, `--csv`, `--search`
+and `--by-priority`), `done ID`, `reopen ID` and `edit ID TITLE` work via
 `python3 -m trailhead`.
 `list` prints one line per task as `ID  [x] title` (`[ ]` when incomplete);
 characters the terminal encoding cannot represent are replaced rather than
@@ -116,7 +116,8 @@ claiming concurrent-write safety.
 
 ## Candidate follow-up work
 
-These are ideas to evaluate, not automatic approvals or mandatory scope:
+No follow-up candidates are currently listed; the first release and the
+increments described above are implemented. Scope limits that still apply:
 
 Do not add accounts, networking, a web frontend, cloud infrastructure, plugins,
 an external database, or runtime dependencies just to make the demo larger.
