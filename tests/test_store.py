@@ -1,0 +1,93 @@
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from trailhead import store
+
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.path = os.path.join(self.dir, "tasks.json")
+
+    def write_raw(self, text):
+        with open(self.path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def assert_invalid_unchanged(self, text):
+        self.write_raw(text)
+        with self.assertRaises(store.StoreError):
+            store.load(self.path)
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), text)
+
+    def test_missing_file_is_empty_store(self):
+        self.assertEqual(
+            store.load(self.path), {"version": 1, "next_id": 1, "tasks": []}
+        )
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_round_trip_preserves_titles(self):
+        data = store.load(self.path)
+        titles = ["plain", "  spaced  ", "ünï 🥾", 'quote " and \\', "line\nbreak"]
+        for title in titles:
+            store.add_task(data, title)
+        store.save(self.path, data)
+        loaded = store.load(self.path)
+        self.assertEqual([t["title"] for t in loaded["tasks"]], titles)
+        self.assertEqual(loaded, data)
+
+    def test_ids_positive_monotonic_and_not_reused(self):
+        data = store.load(self.path)
+        first = store.add_task(data, "a")
+        second = store.add_task(data, "b")
+        self.assertEqual((first["id"], second["id"]), (1, 2))
+        self.assertIs(first["done"], False)
+        data["tasks"].pop()
+        third = store.add_task(data, "c")
+        self.assertEqual(third["id"], 3)
+        store.save(self.path, data)
+        self.assertEqual(store.load(self.path)["next_id"], 4)
+
+    def test_malformed_json(self):
+        self.assert_invalid_unchanged("{not json")
+
+    def test_wrong_shape(self):
+        self.assert_invalid_unchanged("[]")
+        self.assert_invalid_unchanged(
+            json.dumps({"version": 1, "next_id": 2, "tasks": [{"id": 1}]})
+        )
+        self.assert_invalid_unchanged(
+            json.dumps(
+                {"version": 1, "next_id": 2,
+                 "tasks": [{"id": 1, "title": "x", "done": "no"}]}
+            )
+        )
+
+    def test_missing_or_unsupported_version(self):
+        self.assert_invalid_unchanged(json.dumps({"next_id": 1, "tasks": []}))
+        self.assert_invalid_unchanged(
+            json.dumps({"version": 2, "next_id": 1, "tasks": []})
+        )
+
+    def test_failed_save_keeps_original_and_no_stray_files(self):
+        data = store.load(self.path)
+        store.add_task(data, "keep")
+        store.save(self.path, data)
+        with open(self.path, encoding="utf-8") as handle:
+            original = handle.read()
+        store.add_task(data, "lost")
+        with mock.patch("os.replace", side_effect=OSError("boom")):
+            with self.assertRaises(store.StoreError):
+                store.save(self.path, data)
+        with open(self.path, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), original)
+        self.assertEqual(os.listdir(self.dir), ["tasks.json"])
+
+
+if __name__ == "__main__":
+    unittest.main()
