@@ -155,3 +155,14 @@ def complete_task(data, task_id):
             task["done"] = True
             return True
     raise StoreError(f"no such task: {task_id}")
+
+
+def edit_task(data, task_id, title):
+    """Set a task's title; return True if it changed. Unknown IDs raise StoreError."""
+    for task in data["tasks"]:
+        if task["id"] == task_id:
+            if task["title"] == title:
+                return False
+            task["title"] = title
+            return True
+    raise StoreError(f"no such task: {task_id}")

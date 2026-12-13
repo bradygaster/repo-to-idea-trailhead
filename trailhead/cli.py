@@ -1,4 +1,4 @@
-"""Command-line interface: ``python3 -m trailhead [--data PATH] add|list|done``."""
+"""Command-line interface: ``python3 -m trailhead [--data PATH] add|list|done|edit``."""
 
 import argparse
 import json
@@ -27,6 +27,9 @@ def _build_parser():
     lst.add_argument("--json", action="store_true", help="print tasks as a JSON array")
     done = sub.add_parser("done", help="mark a task complete (safe to repeat)")
     done.add_argument("id")
+    edit = sub.add_parser("edit", help="change a task's title (ID and state are kept)")
+    edit.add_argument("id")
+    edit.add_argument("title")
     return parser
 
 
@@ -53,7 +56,7 @@ def _parse_id(value):
 
 
 def _run(args):
-    task_id = _parse_id(args.id) if args.command == "done" else None
+    task_id = _parse_id(args.id) if args.command in ("done", "edit") else None
     data = store.load(args.data)
     if args.command == "add":
         if not args.title.strip():
@@ -64,6 +67,12 @@ def _run(args):
         return 0
     if args.command == "done":
         if store.complete_task(data, task_id):
+            store.save(args.data, data)
+        return 0
+    if args.command == "edit":
+        if not args.title.strip():
+            raise store.StoreError("title must not be empty")
+        if store.edit_task(data, task_id, args.title):
             store.save(args.data, data)
         return 0
     tasks = [
