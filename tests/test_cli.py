@@ -149,6 +149,30 @@ class CliTests(unittest.TestCase):
         self.assert_failure(run("--data", self.path, "done", "1"))
         self.assertFalse(os.path.exists(self.path))
 
+    def test_reopen_flow_and_idempotency(self):
+        run("--data", self.path, "add", "a")
+        run("--data", self.path, "add", "b")
+        run("--data", self.path, "done", "1")
+        self.assertEqual(run("--data", self.path, "list").stdout, "2  [ ] b\n")
+        result = run("--data", self.path, "reopen", "1")
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertEqual(run("--data", self.path, "list").stdout, "1  [ ] a\n2  [ ] b\n")
+        before = self.read()
+        self.assertEqual(run("--data", self.path, "reopen", "1").returncode, 0)
+        self.assertEqual(self.read(), before)
+
+    def test_reopen_rejects_bad_ids_without_changes(self):
+        run("--data", self.path, "add", "a")
+        run("--data", self.path, "done", "1")
+        before = self.read()
+        for value in ("2", "abc", "0", "-1", "1.5", ""):
+            self.assert_failure(run("--data", self.path, "reopen", value))
+            self.assertEqual(self.read(), before)
+
+    def test_reopen_missing_store_not_created(self):
+        self.assert_failure(run("--data", self.path, "reopen", "1"))
+        self.assertFalse(os.path.exists(self.path))
+
     def test_done_malformed_store_untouched(self):
         with open(self.path, "w") as handle:
             handle.write("{not json")

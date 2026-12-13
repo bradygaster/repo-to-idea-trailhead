@@ -199,6 +199,19 @@ if __name__ == "__main__":
 
 
 
+class ReopenTaskTests(unittest.TestCase):
+    def test_reopen_task(self):
+        data = store.load("/nonexistent/none.json")
+        store.add_task(data, "a")
+        self.assertFalse(store.reopen_task(data, 1))
+        store.complete_task(data, 1)
+        self.assertTrue(store.reopen_task(data, 1))
+        self.assertFalse(data["tasks"][0]["done"])
+        self.assertFalse(store.reopen_task(data, 1))
+        with self.assertRaisesRegex(store.StoreError, "no such task: 2"):
+            store.reopen_task(data, 2)
+
+
 class EditTaskTests(unittest.TestCase):
     def test_edit_task(self):
         data = {"version": 1, "next_id": 3, "tasks": [

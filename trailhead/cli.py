@@ -1,4 +1,4 @@
-"""Command-line interface: ``python3 -m trailhead [--data PATH] add|list|done|edit``."""
+"""Command-line interface: ``python3 -m trailhead [--data PATH] add|list|done|reopen|edit``."""
 
 import argparse
 import csv
@@ -36,6 +36,8 @@ def _build_parser():
     )
     done = sub.add_parser("done", help="mark a task complete (safe to repeat)")
     done.add_argument("id")
+    reopen = sub.add_parser("reopen", help="mark a completed task incomplete (safe to repeat)")
+    reopen.add_argument("id")
     edit = sub.add_parser("edit", help="change a task's title (ID and state are kept)")
     edit.add_argument("id")
     edit.add_argument("title")
@@ -74,7 +76,7 @@ def _parse_priority(value):
 
 
 def _run(args):
-    task_id = _parse_id(args.id) if args.command in ("done", "edit") else None
+    task_id = _parse_id(args.id) if args.command in ("done", "edit", "reopen") else None
     if args.command == "list" and args.search is not None and not args.search.strip():
         raise store.StoreError("search text must not be empty")
     if args.command == "list" and args.csv and args.json:
@@ -90,6 +92,10 @@ def _run(args):
         return 0
     if args.command == "done":
         if store.complete_task(data, task_id):
+            store.save(args.data, data)
+        return 0
+    if args.command == "reopen":
+        if store.reopen_task(data, task_id):
             store.save(args.data, data)
         return 0
     if args.command == "edit":
