@@ -26,6 +26,7 @@ def _build_parser():
     add.add_argument("--priority", metavar="N", help="priority from 1 (highest) to 3")
     lst = sub.add_parser("list", help="list incomplete tasks")
     lst.add_argument("--all", action="store_true", help="include completed tasks")
+    lst.add_argument("--done", action="store_true", help="only completed tasks")
     lst.add_argument("--json", action="store_true", help="print tasks as a JSON array")
     lst.add_argument("--csv", action="store_true", help="print tasks as CSV (id,title,status)")
     lst.add_argument(
@@ -101,7 +102,7 @@ def _run(args):
     tasks = [
         t
         for t in sorted(data["tasks"], key=lambda t: t["id"])
-        if (args.all or not t["done"])
+        if (t["done"] if args.done else (args.all or not t["done"]))
         and (args.search is None or args.search.casefold() in t["title"].casefold())
     ]
     if args.by_priority:

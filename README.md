@@ -12,13 +12,16 @@ changes. The upstream prompt repository is not a test target.
 
 ## Current state
 
-`add` (with `--priority`), `list` (with `--all`, `--json`, `--csv`, `--search`
-and `--by-priority`), `done ID` and `edit ID TITLE` work via
+`add` (with `--priority`), `list` (with `--all`, `--done`, `--json`, `--csv`,
+`--search` and `--by-priority`), `done ID` and `edit ID TITLE` work via
 `python3 -m trailhead`.
 `list` prints one line per task as `ID  [x] title` (`[ ]` when incomplete);
 characters the terminal encoding cannot represent are replaced rather than
 raising an error, and control characters in titles (newline, ESC, DEL, C1) are
 shown as escapes such as `\n` or `\x1b` in plain output (`--json` is unchanged).
+`list --done` shows only completed tasks, ordered by ID; it combines with
+`--search`, `--by-priority`, `--json` and `--csv`, `--done --all` behaves as
+`--done`, and no completed tasks is a successful empty result.
 `list --search TEXT` keeps only tasks whose title contains TEXT, compared
 case-insensitively (`str.casefold()`); it combines with `--all` and `--json`, and
 results stay ordered by ID. No match is a successful empty result (`[]` with
@@ -91,7 +94,8 @@ The first release delivers:
 1. `add TITLE`: preserve the non-empty title, allocate a positive integer ID
    that is never reused, persist the task, and print its ID.
 2. `list`: show incomplete tasks ordered by ID; `list --all` also shows completed
-   tasks and distinguishes their state. An empty list is a successful result.
+   tasks and distinguishes their state; `list --done` shows only completed
+   tasks. An empty list is a successful result.
    `list --json` (combinable with `--all`) prints a JSON array of
    `{"id": int, "title": str, "done": bool}` objects sorted by ID (`[]` when
    empty). Scripts should use it instead of reading `tasks.json` directly.
