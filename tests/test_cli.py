@@ -155,6 +155,31 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.read(), b"{not json")
 
 
+class CliEditTests(CliTests):
+    def test_edit_flow(self):
+        run("--data", self.path, "add", "a")
+        run("--data", self.path, "add", "b")
+        run("--data", self.path, "done", "1")
+        self.assertEqual(run("--data", self.path, "edit", "1", "A2").returncode, 0)
+        self.assertEqual(
+            run("--data", self.path, "list", "--all").stdout, "1  [x] A2\n2  [ ] b\n"
+        )
+        self.assertEqual(run("--data", self.path, "edit", "2", "B2").returncode, 0)
+        self.assertEqual(
+            run("--data", self.path, "list", "--all").stdout, "1  [x] A2\n2  [ ] B2\n"
+        )
+
+    def test_edit_noop_and_failures_keep_bytes(self):
+        run("--data", self.path, "add", "a")
+        before = self.read()
+        self.assertEqual(run("--data", self.path, "edit", "1", "a").returncode, 0)
+        self.assertEqual(self.read(), before)
+        for args in (("9", "x"), ("abc", "x"), ("0", "x"), ("1", "  ")):
+            result = run("--data", self.path, "edit", *args)
+            self.assert_failure(result)
+            self.assertEqual(self.read(), before)
+
+
 class CliConcurrentTests(unittest.TestCase):
     setUp = CliTests.setUp
     read = CliTests.read

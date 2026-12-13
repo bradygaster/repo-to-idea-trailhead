@@ -139,3 +139,16 @@ class CompleteTaskTests(unittest.TestCase):
 if __name__ == "__main__":
     unittest.main()
 
+
+
+class EditTaskTests(unittest.TestCase):
+    def test_edit_task(self):
+        data = {"version": 1, "next_id": 3, "tasks": [
+            {"id": 1, "title": "a", "done": True},
+            {"id": 2, "title": "b", "done": False}]}
+        self.assertTrue(store.edit_task(data, 1, "new"))
+        self.assertEqual(data["tasks"][0], {"id": 1, "title": "new", "done": True})
+        self.assertEqual(data["tasks"][1]["title"], "b")
+        self.assertFalse(store.edit_task(data, 1, "new"))
+        with self.assertRaisesRegex(store.StoreError, "no such task: 9"):
+            store.edit_task(data, 9, "x")

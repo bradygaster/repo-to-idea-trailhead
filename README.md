@@ -12,7 +12,8 @@ changes. The upstream prompt repository is not a test target.
 
 ## Current state
 
-`add`, `list` (including `list --all` and `list --json`) and `done ID` work via
+`add`, `list` (including `list --all` and `list --json`), `done ID` and
+`edit ID TITLE` work via
 `python3 -m trailhead`.
 `list` prints one line per task as `ID  [x] title` (`[ ]` when incomplete);
 characters the terminal encoding cannot represent are replaced rather than
@@ -20,6 +21,10 @@ raising an error, and control characters in titles (newline, ESC, DEL, C1) are
 shown as escapes such as `\n` or `\x1b` in plain output (`--json` is unchanged).
 `done` is idempotent: completing an already-complete task exits 0 and does not
 rewrite the file. An unknown or invalid (non-integer, non-positive) ID prints a
+`trailhead: ...` message on stderr, exits 1 and leaves the file untouched.
+`edit ID TITLE` changes only the task's title; its ID, completion state and
+other tasks are kept. Repeating it with the same title exits 0 and does not
+rewrite the file. An unknown or invalid ID, or a blank title, prints a
 `trailhead: ...` message on stderr, exits 1 and leaves the file untouched.
 
 There are no dependencies, credentials, production systems, or customer data.
@@ -89,7 +94,6 @@ claiming concurrent-write safety.
 These are ideas to evaluate, not automatic approvals or mandatory scope:
 
 - Case-insensitive title search with explicit empty-query behavior.
-- Editing a title without changing its ID or completion state.
 - Optional priority with deterministic ordering.
 - Export to CSV with correct quoting and spreadsheet-formula safety.
 
