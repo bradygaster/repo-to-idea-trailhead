@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import tempfile
@@ -123,6 +124,63 @@ class ConcurrentChangeTests(unittest.TestCase):
         store.save(self.path, data)
         self.assertEqual(len(store.load(self.path)["tasks"]), 2)
         store.save(self.path, dict(data))
+
+
+class SaveFailureTests(unittest.TestCase):
+    ORIGINAL = b'{"version": 1, "next_id": 2, "tasks": [{"id": 1, "title": "a", "done": false}]}\n'
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = tmp.name
+        self.path = os.path.join(self.dir, "tasks.json")
+        with open(self.path, "wb") as handle:
+            handle.write(self.ORIGINAL)
+        self.data = store.load(self.path)
+        store.add_task(self.data, "b")
+
+    def assert_untouched(self):
+        with open(self.path, "rb") as handle:
+            self.assertEqual(handle.read(), self.ORIGINAL)
+        self.assertEqual(
+            [n for n in os.listdir(self.dir) if n.startswith(".trailhead-")], []
+        )
+
+    def assert_enospc_fails(self):
+        with self.assertRaisesRegex(store.StoreError, "^cannot save .*tasks.json"):
+            store.save(self.path, self.data)
+        self.assert_untouched()
+
+    def test_enospc_during_temp_write(self):
+        def partial_write(obj, handle, **kwargs):
+            handle.write('{"version": 1, "next')
+            handle.flush()
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+        with mock.patch.object(store.json, "dump", partial_write):
+            self.assert_enospc_fails()
+
+    def test_enospc_during_fsync(self):
+        err = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        with mock.patch.object(store.os, "fsync", side_effect=err):
+            self.assert_enospc_fails()
+
+    def test_enospc_creating_temp_file(self):
+        err = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        with mock.patch.object(store.tempfile, "mkstemp", side_effect=err):
+            self.assert_enospc_fails()
+
+    def test_retry_succeeds_after_enospc(self):
+        err = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        with mock.patch.object(store.os, "fsync", side_effect=err):
+            self.assert_enospc_fails()
+        store.save(self.path, self.data)
+        self.assertEqual(
+            [t["title"] for t in store.load(self.path)["tasks"]], ["a", "b"]
+        )
+        self.assertEqual(
+            [n for n in os.listdir(self.dir) if n.startswith(".trailhead-")], []
+        )
 
 
 class CompleteTaskTests(unittest.TestCase):
