@@ -14,6 +14,7 @@ changes. The upstream prompt repository is not a test target.
 
 `add` and `list` (including `list --all`) work via `python3 -m trailhead`.
 `done` is still planned; the other commands below are not yet implemented.
+
 There are no dependencies, credentials, production systems, or customer data.
 Keep this distinction accurate as features land: document what actually works,
 and leave unfinished capabilities clearly marked as planned.
