@@ -16,7 +16,8 @@ changes. The upstream prompt repository is not a test target.
 `python3 -m trailhead`.
 `list` prints one line per task as `ID  [x] title` (`[ ]` when incomplete);
 characters the terminal encoding cannot represent are replaced rather than
-raising an error.
+raising an error, and control characters in titles (newline, ESC, DEL, C1) are
+shown as escapes such as `\n` or `\x1b` in plain output (`--json` is unchanged).
 `done` is idempotent: completing an already-complete task exits 0 and does not
 rewrite the file. An unknown or invalid (non-integer, non-positive) ID prints a
 `trailhead: ...` message on stderr, exits 1 and leaves the file untouched.
