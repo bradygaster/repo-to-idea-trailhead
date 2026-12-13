@@ -54,6 +54,11 @@ or `--data PATH`):
 
 A task may also carry an optional `priority` integer from 1 to 3. The field is
 additive: stores without it remain valid and the format is still version 1.
+`add TITLE --priority N` sets it (1 is highest); any other value fails with
+`trailhead: priority must be an integer from 1 to 3` and the file is untouched.
+`list --by-priority` orders by priority ascending, tasks without one last, ties
+by ID, regardless of status (`--all` only controls which tasks are shown).
+Default `list` and `list --json` output are unchanged.
 
 A missing file is an empty store. `next_id` only grows, so IDs are never reused.
 Malformed or unsupported data is rejected with a `trailhead: ...` message on
@@ -107,8 +112,6 @@ claiming concurrent-write safety.
 ## Candidate follow-up work
 
 These are ideas to evaluate, not automatic approvals or mandatory scope:
-
-- Optional priority with deterministic ordering.
 
 Do not add accounts, networking, a web frontend, cloud infrastructure, plugins,
 an external database, or runtime dependencies just to make the demo larger.
