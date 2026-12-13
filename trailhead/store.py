@@ -2,7 +2,8 @@
 
 Format v1::
 
-    {"version": 1, "next_id": N, "tasks": [{"id": int, "title": str, "done": bool}]}
+    {"version": 1, "next_id": N, "tasks": [{"id": int, "title": str, "done": bool,
+    "priority": 1-3 (optional)}]}
 
 A missing file is an empty store with ``next_id`` 1. ``next_id`` only grows,
 so task IDs are never reused. Invalid data raises ``StoreError`` and the file
@@ -75,6 +76,10 @@ def _validate(data):
             raise StoreError("task title must be a string")
         if not isinstance(task.get("done"), bool):
             raise StoreError("task done must be a boolean")
+        if "priority" in task:
+            priority = task["priority"]
+            if not _is_int(priority) or not 1 <= priority <= 3:
+                raise StoreError("task priority must be an integer from 1 to 3")
     return data
 
 
@@ -138,9 +143,14 @@ def save(path, data):
         raise
 
 
-def add_task(data, title):
-    """Append a not-done task to ``data`` and return it."""
+def add_task(data, title, priority=None):
+    """Append a not-done task to ``data`` and return it.
+
+    ``priority`` (1-3) is stored only when given.
+    """
     task = {"id": data["next_id"], "title": title, "done": False}
+    if priority is not None:
+        task["priority"] = priority
     data["tasks"].append(task)
     data["next_id"] += 1
     return task
