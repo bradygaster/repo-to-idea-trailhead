@@ -19,6 +19,12 @@ changes. The upstream prompt repository is not a test target.
 characters the terminal encoding cannot represent are replaced rather than
 raising an error, and control characters in titles (newline, ESC, DEL, C1) are
 shown as escapes such as `\n` or `\x1b` in plain output (`--json` is unchanged).
+`list --search TEXT` keeps only tasks whose title contains TEXT, compared
+case-insensitively (`str.casefold()`); it combines with `--all` and `--json`, and
+results stay ordered by ID. No match is a successful empty result (`[]` with
+`--json`). An empty or whitespace-only TEXT prints
+`trailhead: search text must not be empty` on stderr, exits 1 and leaves the file
+untouched.
 `done` is idempotent: completing an already-complete task exits 0 and does not
 rewrite the file. An unknown or invalid (non-integer, non-positive) ID prints a
 `trailhead: ...` message on stderr, exits 1 and leaves the file untouched.
@@ -93,7 +99,6 @@ claiming concurrent-write safety.
 
 These are ideas to evaluate, not automatic approvals or mandatory scope:
 
-- Case-insensitive title search with explicit empty-query behavior.
 - Optional priority with deterministic ordering.
 - Export to CSV with correct quoting and spreadsheet-formula safety.
 
