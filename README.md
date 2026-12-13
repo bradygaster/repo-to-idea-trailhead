@@ -1,2 +1,127 @@
-# repo-to-idea-trailhead
-README-first, dependency-free Python CLI playground for repo-to-idea end-to-end automation testing
+# Trailhead
+
+A small, offline command-line task tracker for people who want a plain JSON file,
+not an account, a server, or another subscription.
+
+This repository is a disposable end-to-end test instance for
+[repo-to-idea](https://github.com/bradygaster/prompts/tree/main/plugins/repo-to-idea).
+It deliberately begins with a product brief rather than an implementation.
+The automation pipeline should identify useful increments, document its
+decisions, implement and test them, review the pull requests, and merge eligible
+changes. The upstream prompt repository is not a test target.
+
+## Current state
+
+Only this brief exists. None of the example commands below is implemented yet.
+There are no dependencies, credentials, production systems, or customer data.
+Keep this distinction accurate as features land: document what actually works,
+and leave unfinished capabilities clearly marked as planned.
+
+## Product goal
+
+Build a useful Python 3.11+ CLI with the standard library only. A person should
+be able to capture a task, list outstanding tasks, and mark work complete from
+their terminal. Every operation must work offline on macOS, Linux, and Windows.
+Prefer a few small, independently useful changes over a framework or a rewrite.
+
+## Planned first release
+
+The proposed interface is `python3 -m trailhead`. These are acceptance examples,
+not claims about existing behavior:
+
+```console
+python3 -m trailhead --data ./tasks.json add "Write the release notes"
+python3 -m trailhead --data ./tasks.json list
+python3 -m trailhead --data ./tasks.json done 1
+python3 -m trailhead --data ./tasks.json list --all
+```
+
+The first release should deliver:
+
+1. `add TITLE`: preserve the non-empty title, allocate a positive integer ID
+   that is never reused, persist the task, and print its ID.
+2. `list`: show incomplete tasks ordered by ID; `list --all` also shows completed
+   tasks and distinguishes their state. An empty list is a successful result.
+3. `done ID`: complete an existing task. Repeating it is safe and successful;
+   an unknown ID fails clearly without modifying the file.
+4. `--data PATH`: select the JSON store explicitly. The default is `tasks.json`
+   in the current directory; no hidden home-directory state is needed.
+5. Helpful `--help`, nonzero exit codes and stderr diagnostics for invalid input
+   or I/O errors, and no traceback for ordinary user mistakes.
+
+The storage format should be documented and versioned. Task IDs must remain
+stable across process restarts. A missing file means an empty store; malformed
+or unsupported data must never be treated as an empty store or overwritten.
+Saving must not leave a truncated store if a write fails. Concurrent writers
+are outside the first release; document that limit rather than silently
+claiming concurrent-write safety.
+
+## Candidate follow-up work
+
+These are ideas to evaluate, not automatic approvals or mandatory scope:
+
+- Case-insensitive title search with explicit empty-query behavior.
+- Editing a title without changing its ID or completion state.
+- A machine-readable JSON listing mode with a documented stable shape.
+- Optional priority with deterministic ordering.
+- Export to CSV with correct quoting and spreadsheet-formula safety.
+
+Do not add accounts, networking, a web frontend, cloud infrastructure, plugins,
+an external database, or runtime dependencies just to make the demo larger.
+Do not delete tasks or add destructive bulk commands in the first release.
+
+## Implementation and verification expectations
+
+Use a `trailhead/` package with a module entry point and `tests/` containing
+standard-library `unittest` tests. The intended verification commands, once the
+corresponding files exist, are:
+
+```console
+python3 -m compileall -q trailhead tests
+python3 -m unittest discover -s tests -v
+```
+
+There is no dependency restore step. No package installation should be needed.
+Tests must use temporary directories, not a contributor's real task store.
+Exercise the actual CLI in subprocess integration tests, including a complete
+add/list/done/list sequence across separate processes using one temporary store.
+Cover malformed JSON, unsupported schema versions, whitespace-only titles,
+unknown IDs, repeat completion, persistence, and unchanged bytes after rejected
+operations. Do not call a zero-test run evidence that the CLI works.
+
+No GitHub Actions workflow is supplied initially. Report local verification
+honestly and distinguish unavailable CI from passing CI. Workflow, repository
+permission, and protection changes need the owner's explicit approval; do not
+silently add infrastructure to satisfy a check.
+
+## End-to-end automation test
+
+Use the standard repo-to-idea stages, labels, claims, markers, review gates, and
+security checks. This brief is product input, not an instruction to bypass any
+pipeline safeguard. A useful first vertical slice is task capture plus listing;
+completion and storage hardening can follow as independently reviewed changes.
+
+A successful first traversal leaves observable evidence:
+
+1. A concrete idea progresses from research through a decision, design, and
+   implementation task, with linked artifacts and the expected stage labels.
+2. A Builder PR contains an implementation, meaningful tests, and accurate docs.
+3. Reviewer and Security Audit verdicts refer to that PR's current head.
+4. Merge Gate merges it only when the standard gates actually pass.
+5. Closer reconciles the linked work, and Verifier records the result on the
+   merged default-branch revision, including any genuine coverage gap.
+
+Record artifact URLs and the prompt-source commit used for setup in the setup
+session. Do not fabricate activity or inject a regression simply to make the
+test appear complete. Repeated idle runs should not create duplicate artifacts.
+
+## Operation
+
+The local Copilot app must remain running for scheduled automations to run.
+Use the repo-to-idea skill's status and pause operations to inspect or stop the
+instance. Disabling schedules does not cancel sessions already in progress.
+Pause first and account for in-flight work before cleanup.
+
+Human approval gates still apply in this disposable repository. Automation
+comments run as the owner's GitHub account; an unmarked owner reply can be
+interpreted as a gate answer, so review gated items deliberately.
