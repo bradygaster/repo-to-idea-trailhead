@@ -76,6 +76,19 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.read(), before)
         self.assertEqual(run("--data", self.path, "list").stdout, "2  [ ] b\n")
 
+    def test_list_replaces_unencodable_stdout(self):
+        self.assertEqual(run("--data", self.path, "add", "日本語 🚀").returncode, 0)
+        before = self.read()
+        env = dict(os.environ, PYTHONPATH=ROOT, PYTHONIOENCODING="ascii")
+        result = subprocess.run(
+            [sys.executable, "-m", "trailhead", "--data", self.path, "list"],
+            cwd=ROOT, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertIn("?", result.stdout)
+        self.assertEqual(self.read(), before)
+
     def test_list_json_empty_store(self):
         result = run("--data", self.path, "list", "--json")
         self.assertEqual((result.returncode, result.stdout), (0, "[]\n"))
