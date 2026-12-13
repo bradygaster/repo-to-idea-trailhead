@@ -1,4 +1,4 @@
-"""Command-line interface: ``python3 -m trailhead [--data PATH] add|list``."""
+"""Command-line interface: ``python3 -m trailhead [--data PATH] add|list|done``."""
 
 import argparse
 import sys
@@ -23,10 +23,23 @@ def _build_parser():
     add.add_argument("title")
     lst = sub.add_parser("list", help="list incomplete tasks")
     lst.add_argument("--all", action="store_true", help="include completed tasks")
+    done = sub.add_parser("done", help="mark a task complete (safe to repeat)")
+    done.add_argument("id")
     return parser
 
 
+def _parse_id(value):
+    try:
+        task_id = int(value) if value.isascii() else 0
+    except ValueError:
+        task_id = 0
+    if task_id < 1:
+        raise store.StoreError(f"invalid task ID: {value}")
+    return task_id
+
+
 def _run(args):
+    task_id = _parse_id(args.id) if args.command == "done" else None
     data = store.load(args.data)
     if args.command == "add":
         if not args.title.strip():
@@ -34,6 +47,10 @@ def _run(args):
         task = store.add_task(data, args.title)
         store.save(args.data, data)
         print(task["id"])
+        return 0
+    if args.command == "done":
+        if store.complete_task(data, task_id):
+            store.save(args.data, data)
         return 0
     for task in sorted(data["tasks"], key=lambda t: t["id"]):
         if task["done"] and not args.all:
