@@ -73,6 +73,11 @@ def _parse_priority(value):
     raise store.StoreError("priority must be an integer from 1 to 3")
 
 
+def _echo(verb, data, task_id):
+    title = next(t["title"] for t in data["tasks"] if t["id"] == task_id)
+    print(f"{verb} {task_id}  {_escape_title(title)}")
+
+
 def _run(args):
     task_id = _parse_id(args.id) if args.command in ("done", "edit") else None
     if args.command == "list" and args.search is not None and not args.search.strip():
@@ -91,12 +96,14 @@ def _run(args):
     if args.command == "done":
         if store.complete_task(data, task_id):
             store.save(args.data, data)
+        _echo("done", data, task_id)
         return 0
     if args.command == "edit":
         if not args.title.strip():
             raise store.StoreError("title must not be empty")
         if store.edit_task(data, task_id, args.title):
             store.save(args.data, data)
+        _echo("edit", data, task_id)
         return 0
     tasks = [
         t

@@ -127,13 +127,14 @@ class CliTests(unittest.TestCase):
         run("--data", self.path, "add", "a")
         run("--data", self.path, "add", "b")
         result = run("--data", self.path, "done", "1")
-        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "done 1  a\n", ""))
         self.assertEqual(run("--data", self.path, "list").stdout, "2  [ ] b\n")
         self.assertEqual(
             run("--data", self.path, "list", "--all").stdout, "1  [x] a\n2  [ ] b\n"
         )
         before = self.read()
-        self.assertEqual(run("--data", self.path, "done", "1").returncode, 0)
+        again = run("--data", self.path, "done", "1")
+        self.assertEqual((again.returncode, again.stdout), (0, "done 1  a\n"))
         self.assertEqual(self.read(), before)
 
     def test_done_rejects_bad_ids_without_changes(self):
@@ -194,7 +195,8 @@ class CliEditTests(CliTests):
         run("--data", self.path, "add", "a")
         run("--data", self.path, "add", "b")
         run("--data", self.path, "done", "1")
-        self.assertEqual(run("--data", self.path, "edit", "1", "A2").returncode, 0)
+        result = run("--data", self.path, "edit", "1", "A2")
+        self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "edit 1  A2\n", ""))
         self.assertEqual(
             run("--data", self.path, "list", "--all").stdout, "1  [x] A2\n2  [ ] b\n"
         )
@@ -206,12 +208,20 @@ class CliEditTests(CliTests):
     def test_edit_noop_and_failures_keep_bytes(self):
         run("--data", self.path, "add", "a")
         before = self.read()
-        self.assertEqual(run("--data", self.path, "edit", "1", "a").returncode, 0)
+        same = run("--data", self.path, "edit", "1", "a")
+        self.assertEqual((same.returncode, same.stdout), (0, "edit 1  a\n"))
         self.assertEqual(self.read(), before)
         for args in (("9", "x"), ("abc", "x"), ("0", "x"), ("1", "  ")):
             result = run("--data", self.path, "edit", *args)
             self.assert_failure(result)
+            self.assertEqual(result.stdout, "")
             self.assertEqual(self.read(), before)
+
+    def test_echo_escapes_control_characters(self):
+        run("--data", self.path, "add", "a")
+        edited = run("--data", self.path, "edit", "1", "x\ny\x1b")
+        self.assertEqual(edited.stdout, "edit 1  x\\ny\\x1b\n")
+        self.assertEqual(run("--data", self.path, "done", "1").stdout, "done 1  x\\ny\\x1b\n")
 
 
 class CliConcurrentTests(unittest.TestCase):
