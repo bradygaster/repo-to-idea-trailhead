@@ -1,6 +1,7 @@
 """Command-line interface: ``python3 -m trailhead [--data PATH] add|list|done|edit``."""
 
 import argparse
+import csv
 import json
 import sys
 
@@ -25,6 +26,7 @@ def _build_parser():
     lst = sub.add_parser("list", help="list incomplete tasks")
     lst.add_argument("--all", action="store_true", help="include completed tasks")
     lst.add_argument("--json", action="store_true", help="print tasks as a JSON array")
+    lst.add_argument("--csv", action="store_true", help="print tasks as CSV (id,title,status)")
     lst.add_argument(
         "--search", metavar="TEXT", help="only tasks whose title contains TEXT (case-insensitive)"
     )
@@ -36,6 +38,7 @@ def _build_parser():
     return parser
 
 
+_FORMULA_LEADS = ("=", "+", "-", "@", "\t", "\r")
 _NAMED_ESCAPES = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
 
 
@@ -62,6 +65,8 @@ def _run(args):
     task_id = _parse_id(args.id) if args.command in ("done", "edit") else None
     if args.command == "list" and args.search is not None and not args.search.strip():
         raise store.StoreError("search text must not be empty")
+    if args.command == "list" and args.csv and args.json:
+        raise store.StoreError("--csv and --json cannot be combined")
     data = store.load(args.data)
     if args.command == "add":
         if not args.title.strip():
@@ -86,6 +91,13 @@ def _run(args):
         if (args.all or not t["done"])
         and (args.search is None or args.search.casefold() in t["title"].casefold())
     ]
+    if args.csv:
+        writer = csv.writer(sys.stdout, lineterminator="\n")
+        writer.writerow(["id", "title", "status"])
+        for t in tasks:
+            title = "'" + t["title"] if t["title"][:1] in _FORMULA_LEADS else t["title"]
+            writer.writerow([t["id"], title, "done" if t["done"] else "open"])
+        return 0
     if args.json:
         print(json.dumps(
             [{"id": t["id"], "title": t["title"], "done": t["done"]} for t in tasks]

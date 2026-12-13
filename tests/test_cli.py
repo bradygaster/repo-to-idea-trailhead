@@ -156,6 +156,39 @@ class CliTests(unittest.TestCase):
         self.assertEqual(self.read(), b"{not json")
 
 
+class CliCsvTests(CliTests):
+    def test_csv_rows_filters_and_quoting(self):
+        import csv
+        for title in ("plain", 'a,"b"\nc', "=SUM(1)", "+1", "-2", "@x", "\tt", "safe=1"):
+            run("--data", self.path, "add", title)
+        run("--data", self.path, "done", "1")
+        out = run("--data", self.path, "list", "--csv")
+        self.assertEqual(out.returncode, 0)
+        self.assertNotIn("\r", out.stdout)
+        rows = list(csv.reader(io.StringIO(out.stdout, newline="")))
+        self.assertEqual(rows[0], ["id", "title", "status"])
+        self.assertEqual([r[0] for r in rows[1:]], ["2", "3", "4", "5", "6", "7", "8"])
+        self.assertEqual(rows[1], ["2", 'a,"b"\nc', "open"])
+        self.assertEqual([r[1] for r in rows[2:]],
+                         ["'=SUM(1)", "'+1", "'-2", "'@x", "'\tt", "safe=1"])
+        full = list(csv.reader(io.StringIO(
+            run("--data", self.path, "list", "--csv", "--all").stdout, newline="")))
+        self.assertEqual(full[1], ["1", "plain", "done"])
+        found = run("--data", self.path, "list", "--csv", "--search", "SAFE")
+        self.assertEqual(found.stdout, "id,title,status\n8,safe=1,open\n")
+
+    def test_csv_empty_store_header_only(self):
+        out = run("--data", self.path, "list", "--csv")
+        self.assertEqual(out.stdout, "id,title,status\n")
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_csv_with_json_rejected(self):
+        run("--data", self.path, "add", "x")
+        before = self.read()
+        self.assert_failure(run("--data", self.path, "list", "--csv", "--json"))
+        self.assertEqual(self.read(), before)
+
+
 class CliEditTests(CliTests):
     def test_edit_flow(self):
         run("--data", self.path, "add", "a")
