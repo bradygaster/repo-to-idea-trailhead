@@ -13,7 +13,7 @@ changes. The upstream prompt repository is not a test target.
 ## Current state
 
 `add` (with `--priority`), `list` (with `--all`, `--json`, `--csv`, `--search`
-and `--by-priority`), `done ID` and `edit ID TITLE` work via
+and `--by-priority`), `done ID`, `reopen ID` and `edit ID TITLE` work via
 `python3 -m trailhead`.
 `list` prints one line per task as `ID  [x] title` (`[ ]` when incomplete);
 characters the terminal encoding cannot represent are replaced rather than
@@ -34,6 +34,11 @@ a leading `'` so spreadsheets do not evaluate them as formulas. `--csv` with
 `done` is idempotent: completing an already-complete task exits 0 and does not
 rewrite the file. An unknown or invalid (non-integer, non-positive) ID prints a
 `trailhead: ...` message on stderr, exits 1 and leaves the file untouched.
+`reopen ID` makes a completed task incomplete again, so it shows in plain `list`
+(`python3 -m trailhead --data ./tasks.json reopen 1`). Repeating it on an
+incomplete task exits 0 and does not rewrite the file. An unknown or invalid ID
+prints a `trailhead: ...` message on stderr, exits 1 and leaves the file
+untouched.
 `edit ID TITLE` changes only the task's title; its ID, completion state and
 other tasks are kept. Repeating it with the same title exits 0 and does not
 rewrite the file. An unknown or invalid ID, or a blank title, prints a

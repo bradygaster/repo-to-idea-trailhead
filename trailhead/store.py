@@ -167,6 +167,17 @@ def complete_task(data, task_id):
     raise StoreError(f"no such task: {task_id}")
 
 
+def reopen_task(data, task_id):
+    """Mark a task incomplete; return True if it changed. Unknown IDs raise StoreError."""
+    for task in data["tasks"]:
+        if task["id"] == task_id:
+            if not task["done"]:
+                return False
+            task["done"] = False
+            return True
+    raise StoreError(f"no such task: {task_id}")
+
+
 def edit_task(data, task_id, title):
     """Set a task's title; return True if it changed. Unknown IDs raise StoreError."""
     for task in data["tasks"]:
