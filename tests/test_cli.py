@@ -234,5 +234,39 @@ class CliConcurrentTests(unittest.TestCase):
         self.assertEqual([t["title"] for t in listed], titles)
 
 
+class CliSearchTests(CliTests):
+    def seed(self):
+        for title in ("Write Notes", "buy milk", "notes archive"):
+            run("--data", self.path, "add", title)
+        run("--data", self.path, "done", "3")
+
+    def test_search_ignores_case_and_done(self):
+        self.seed()
+        out = run("--data", self.path, "list", "--search", "NOTES").stdout
+        self.assertEqual(out, "1  [ ] Write Notes\n")
+        out = run("--data", self.path, "list", "--all", "--search", "notes").stdout
+        self.assertEqual(out, "1  [ ] Write Notes\n3  [x] notes archive\n")
+        listed = json.loads(
+            run("--data", self.path, "list", "--all", "--json", "--search", "MILK").stdout
+        )
+        self.assertEqual([t["id"] for t in listed], [2])
+
+    def test_search_no_match(self):
+        self.seed()
+        result = run("--data", self.path, "list", "--search", "zzz")
+        self.assertEqual((result.returncode, result.stdout), (0, ""))
+        result = run("--data", self.path, "list", "--json", "--search", "zzz")
+        self.assertEqual((result.returncode, result.stdout), (0, "[]\n"))
+
+    def test_search_blank_rejected_without_touching_file(self):
+        self.seed()
+        before = self.read()
+        for query in ("", "   "):
+            self.assert_failure(run("--data", self.path, "list", "--search", query))
+        self.assertEqual(run("--data", self.path, "list", "--search", " ").stderr.splitlines()[-1],
+                         "trailhead: search text must not be empty")
+        self.assertEqual(self.read(), before)
+
+
 if __name__ == "__main__":
     unittest.main()

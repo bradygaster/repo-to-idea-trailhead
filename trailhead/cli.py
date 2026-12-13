@@ -25,6 +25,9 @@ def _build_parser():
     lst = sub.add_parser("list", help="list incomplete tasks")
     lst.add_argument("--all", action="store_true", help="include completed tasks")
     lst.add_argument("--json", action="store_true", help="print tasks as a JSON array")
+    lst.add_argument(
+        "--search", metavar="TEXT", help="only tasks whose title contains TEXT (case-insensitive)"
+    )
     done = sub.add_parser("done", help="mark a task complete (safe to repeat)")
     done.add_argument("id")
     edit = sub.add_parser("edit", help="change a task's title (ID and state are kept)")
@@ -57,6 +60,8 @@ def _parse_id(value):
 
 def _run(args):
     task_id = _parse_id(args.id) if args.command in ("done", "edit") else None
+    if args.command == "list" and args.search is not None and not args.search.strip():
+        raise store.StoreError("search text must not be empty")
     data = store.load(args.data)
     if args.command == "add":
         if not args.title.strip():
@@ -78,7 +83,8 @@ def _run(args):
     tasks = [
         t
         for t in sorted(data["tasks"], key=lambda t: t["id"])
-        if args.all or not t["done"]
+        if (args.all or not t["done"])
+        and (args.search is None or args.search.casefold() in t["title"].casefold())
     ]
     if args.json:
         print(json.dumps(
