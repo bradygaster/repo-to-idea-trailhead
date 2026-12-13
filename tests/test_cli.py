@@ -301,5 +301,59 @@ class CliSearchTests(CliTests):
         self.assertEqual(self.read(), before)
 
 
+class CliPriorityTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = os.path.join(tmp.name, "tasks.json")
+
+    def read(self):
+        with open(self.path, "rb") as handle:
+            return handle.read()
+
+    def seed(self):
+        for title, pri in (("a", None), ("b", "3"), ("c", "1"), ("d", "3"), ("e", "1")):
+            args = ["--data", self.path, "add", title]
+            run(*args, *(["--priority", pri] if pri else []))
+
+    def ids(self, *flags):
+        out = run("--data", self.path, "list", *flags).stdout
+        return [int(line.split()[0]) for line in out.splitlines()]
+
+    def test_default_order_and_json_unchanged(self):
+        self.seed()
+        self.assertEqual(self.ids(), [1, 2, 3, 4, 5])
+        listed = json.loads(run("--data", self.path, "list", "--json").stdout)
+        self.assertEqual(set(listed[0]), {"id", "title", "done"})
+
+    def test_by_priority_order_and_ties(self):
+        self.seed()
+        self.assertEqual(self.ids("--by-priority"), [3, 5, 2, 4, 1])
+
+    def test_by_priority_with_all_ignores_status(self):
+        self.seed()
+        run("--data", self.path, "done", "3")
+        self.assertEqual(self.ids("--by-priority"), [5, 2, 4, 1])
+        self.assertEqual(self.ids("--by-priority", "--all"), [3, 5, 2, 4, 1])
+
+    def test_invalid_priority_leaves_file_unchanged(self):
+        self.seed()
+        before = self.read()
+        for value in ("0", "4", "abc", "", "-1", "1.5"):
+            result = run("--data", self.path, "add", "x", "--priority", value)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, "")
+            self.assertEqual(result.stderr.strip(),
+                             "trailhead: priority must be an integer from 1 to 3")
+        self.assertEqual(self.read(), before)
+
+    def test_store_without_priorities_orders_by_id(self):
+        with open(self.path, "w") as handle:
+            json.dump({"version": 1, "next_id": 3, "tasks": [
+                {"id": 2, "title": "b", "done": False},
+                {"id": 1, "title": "a", "done": False}]}, handle)
+        self.assertEqual(self.ids("--by-priority"), [1, 2])
+
+
 if __name__ == "__main__":
     unittest.main()
