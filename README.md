@@ -12,10 +12,25 @@ changes. The upstream prompt repository is not a test target.
 
 ## Current state
 
-Only this brief exists. None of the example commands below is implemented yet.
+`add` and `list` (including `list --all`) work via `python3 -m trailhead`.
+`done` is still planned; the other commands below are not yet implemented.
 There are no dependencies, credentials, production systems, or customer data.
 Keep this distinction accurate as features land: document what actually works,
 and leave unfinished capabilities clearly marked as planned.
+
+### Storage format
+
+Tasks live in one JSON file (default `tasks.json` in the current directory,
+or `--data PATH`):
+
+```json
+{"version": 1, "next_id": 3, "tasks": [{"id": 1, "title": "Write notes", "done": false}]}
+```
+
+A missing file is an empty store. `next_id` only grows, so IDs are never reused.
+Malformed or unsupported data is rejected with a `trailhead: ...` message on
+stderr and exit code 1, and the file is never modified. Saves are atomic.
+Concurrent writers are not supported.
 
 ## Product goal
 

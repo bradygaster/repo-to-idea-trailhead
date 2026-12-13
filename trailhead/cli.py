@@ -1,0 +1,52 @@
+"""Command-line interface: ``python3 -m trailhead [--data PATH] add|list``."""
+
+import argparse
+import sys
+
+from trailhead import store
+
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        print(f"trailhead: {message}", file=sys.stderr)
+        raise SystemExit(2)
+
+
+def _build_parser():
+    parser = _Parser(prog="trailhead", description="A small offline task tracker.")
+    parser.add_argument(
+        "--data", default="tasks.json", help="JSON store path (default: tasks.json)"
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    add = sub.add_parser("add", help="add a task and print its ID")
+    add.add_argument("title")
+    lst = sub.add_parser("list", help="list incomplete tasks")
+    lst.add_argument("--all", action="store_true", help="include completed tasks")
+    return parser
+
+
+def _run(args):
+    data = store.load(args.data)
+    if args.command == "add":
+        if not args.title.strip():
+            raise store.StoreError("title must not be empty")
+        task = store.add_task(data, args.title)
+        store.save(args.data, data)
+        print(task["id"])
+        return 0
+    for task in sorted(data["tasks"], key=lambda t: t["id"]):
+        if task["done"] and not args.all:
+            continue
+        mark = "x" if task["done"] else " "
+        print(f"{task['id']}  [{mark}] {task['title']}")
+    return 0
+
+
+def main(argv=None):
+    args = _build_parser().parse_args(argv)
+    try:
+        return _run(args)
+    except (store.StoreError, OSError) as exc:
+        print(f"trailhead: {exc}", file=sys.stderr)
+        return 1
