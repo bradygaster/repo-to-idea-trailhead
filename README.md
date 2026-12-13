@@ -25,6 +25,12 @@ results stay ordered by ID. No match is a successful empty result (`[]` with
 `--json`). An empty or whitespace-only TEXT prints
 `trailhead: search text must not be empty` on stderr, exits 1 and leaves the file
 untouched.
+`list --csv` prints a header `id,title,status` and one row per task (status
+`open` or `done`), ordered by ID, with `\n` line endings and standard CSV
+quoting; it combines with `--all` and `--search`, and an empty result is the
+header only. Titles starting with `=`, `+`, `-`, `@`, tab or carriage return get
+a leading `'` so spreadsheets do not evaluate them as formulas. `--csv` with
+`--json` exits 1 with an error on stderr and leaves the store untouched.
 `done` is idempotent: completing an already-complete task exits 0 and does not
 rewrite the file. An unknown or invalid (non-integer, non-positive) ID prints a
 `trailhead: ...` message on stderr, exits 1 and leaves the file untouched.
@@ -103,7 +109,6 @@ claiming concurrent-write safety.
 These are ideas to evaluate, not automatic approvals or mandatory scope:
 
 - Optional priority with deterministic ordering.
-- Export to CSV with correct quoting and spreadsheet-formula safety.
 
 Do not add accounts, networking, a web frontend, cloud infrastructure, plugins,
 an external database, or runtime dependencies just to make the demo larger.
