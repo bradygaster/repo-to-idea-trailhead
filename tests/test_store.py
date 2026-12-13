@@ -210,3 +210,29 @@ class EditTaskTests(unittest.TestCase):
         self.assertFalse(store.edit_task(data, 1, "new"))
         with self.assertRaisesRegex(store.StoreError, "no such task: 9"):
             store.edit_task(data, 9, "x")
+
+
+class PriorityTests(unittest.TestCase):
+    def store_with(self, **extra):
+        task = {"id": 1, "title": "a", "done": False, **extra}
+        return {"version": 1, "next_id": 2, "tasks": [task]}
+
+    def test_add_without_priority_unchanged(self):
+        data = {"version": 1, "next_id": 1, "tasks": []}
+        task = store.add_task(data, "x")
+        self.assertEqual(task, {"id": 1, "title": "x", "done": False})
+
+    def test_add_with_priority(self):
+        data = {"version": 1, "next_id": 1, "tasks": []}
+        task = store.add_task(data, "x", priority=2)
+        self.assertEqual(task["priority"], 2)
+
+    def test_validate_accepts_missing_and_valid(self):
+        store._validate(self.store_with())
+        for value in (1, 2, 3):
+            store._validate(self.store_with(priority=value))
+
+    def test_validate_rejects_invalid(self):
+        for value in (0, 4, True, "1", 1.5):
+            with self.assertRaises(store.StoreError, msg=repr(value)):
+                store._validate(self.store_with(priority=value))

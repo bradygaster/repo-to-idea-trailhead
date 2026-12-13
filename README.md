@@ -46,6 +46,9 @@ or `--data PATH`):
 {"version": 1, "next_id": 3, "tasks": [{"id": 1, "title": "Write notes", "done": false}]}
 ```
 
+A task may also carry an optional `priority` integer from 1 to 3. The field is
+additive: stores without it remain valid and the format is still version 1.
+
 A missing file is an empty store. `next_id` only grows, so IDs are never reused.
 Malformed or unsupported data is rejected with a `trailhead: ...` message on
 stderr and exit code 1, and the file is never modified. Saves are atomic.
