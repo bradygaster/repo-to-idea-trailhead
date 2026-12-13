@@ -125,5 +125,17 @@ class ConcurrentChangeTests(unittest.TestCase):
         store.save(self.path, dict(data))
 
 
+class CompleteTaskTests(unittest.TestCase):
+    def test_complete_task(self):
+        data = store.load("/nonexistent/none.json")
+        store.add_task(data, "a")
+        self.assertTrue(store.complete_task(data, 1))
+        self.assertTrue(data["tasks"][0]["done"])
+        self.assertFalse(store.complete_task(data, 1))
+        with self.assertRaises(store.StoreError):
+            store.complete_task(data, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
+
