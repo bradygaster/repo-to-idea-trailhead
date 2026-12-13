@@ -1,6 +1,7 @@
 """Command-line interface: ``python3 -m trailhead [--data PATH] add|list|done``."""
 
 import argparse
+import json
 import sys
 
 from trailhead import store
@@ -23,6 +24,7 @@ def _build_parser():
     add.add_argument("title")
     lst = sub.add_parser("list", help="list incomplete tasks")
     lst.add_argument("--all", action="store_true", help="include completed tasks")
+    lst.add_argument("--json", action="store_true", help="print tasks as a JSON array")
     done = sub.add_parser("done", help="mark a task complete (safe to repeat)")
     done.add_argument("id")
     return parser
@@ -52,9 +54,17 @@ def _run(args):
         if store.complete_task(data, task_id):
             store.save(args.data, data)
         return 0
-    for task in sorted(data["tasks"], key=lambda t: t["id"]):
-        if task["done"] and not args.all:
-            continue
+    tasks = [
+        t
+        for t in sorted(data["tasks"], key=lambda t: t["id"])
+        if args.all or not t["done"]
+    ]
+    if args.json:
+        print(json.dumps(
+            [{"id": t["id"], "title": t["title"], "done": t["done"]} for t in tasks]
+        ))
+        return 0
+    for task in tasks:
         mark = "x" if task["done"] else " "
         print(f"{task['id']}  [{mark}] {task['title']}")
     return 0
