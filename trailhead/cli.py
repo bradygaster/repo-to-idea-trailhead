@@ -30,6 +30,18 @@ def _build_parser():
     return parser
 
 
+_NAMED_ESCAPES = {"\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def _escape_title(title):
+    return "".join(
+        _NAMED_ESCAPES.get(c) or f"\\x{ord(c):02x}"
+        if ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F
+        else c
+        for c in title
+    )
+
+
 def _parse_id(value):
     try:
         task_id = int(value) if value.isascii() else 0
@@ -66,7 +78,7 @@ def _run(args):
         return 0
     for task in tasks:
         mark = "x" if task["done"] else " "
-        print(f"{task['id']}  [{mark}] {task['title']}")
+        print(f"{task['id']}  [{mark}] {_escape_title(task['title'])}")
     return 0
 
 

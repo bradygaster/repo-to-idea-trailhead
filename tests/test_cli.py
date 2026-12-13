@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -174,6 +175,21 @@ class CliConcurrentTests(unittest.TestCase):
         self.assertEqual(err.getvalue(), "trailhead: store changed since it was read\n")
         self.assertEqual(self.read(), other)
         self.assertEqual([n for n in os.listdir(self.dir) if n.endswith(".tmp")], [])
+
+    def test_list_escapes_control_characters(self):
+        titles = ["a\nb", "e\x1b[31m", "c\x85d\x7fe", "caf\u00e9 \u2713"]
+        for title in titles:
+            self.assertEqual(run("--data", self.path, "add", title).returncode, 0)
+        out = run("--data", self.path, "list").stdout
+        self.assertEqual(out.count("\n"), 4)
+        self.assertIn("a\\nb", out)
+        self.assertIn("e\\x1b[31m", out)
+        self.assertIn("c\\x85d\\x7fe", out)
+        self.assertIn("caf\u00e9 \u2713", out)
+        for raw in "\x1b\x85\x7f":
+            self.assertNotIn(raw, out)
+        listed = json.loads(run("--data", self.path, "list", "--json").stdout)
+        self.assertEqual([t["title"] for t in listed], titles)
 
 
 if __name__ == "__main__":
