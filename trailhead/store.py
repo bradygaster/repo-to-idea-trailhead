@@ -108,3 +108,14 @@ def add_task(data, title):
     data["tasks"].append(task)
     data["next_id"] += 1
     return task
+
+
+def complete_task(data, task_id):
+    """Mark a task done; return True if it changed. Unknown IDs raise StoreError."""
+    for task in data["tasks"]:
+        if task["id"] == task_id:
+            if task["done"]:
+                return False
+            task["done"] = True
+            return True
+    raise StoreError(f"no such task: {task_id}")
