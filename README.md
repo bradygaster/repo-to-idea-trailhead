@@ -12,7 +12,8 @@ changes. The upstream prompt repository is not a test target.
 
 ## Current state
 
-`add`, `list` (including `list --all`) and `done ID` work via `python3 -m trailhead`.
+`add`, `list` (including `list --all` and `list --json`) and `done ID` work via
+`python3 -m trailhead`.
 `done` is idempotent: completing an already-complete task exits 0 and does not
 rewrite the file. An unknown or invalid (non-integer, non-positive) ID prints a
 `trailhead: ...` message on stderr, exits 1 and leaves the file untouched.
@@ -44,10 +45,10 @@ be able to capture a task, list outstanding tasks, and mark work complete from
 their terminal. Every operation must work offline on macOS, Linux, and Windows.
 Prefer a few small, independently useful changes over a framework or a rewrite.
 
-## Planned first release
+## First release
 
-The proposed interface is `python3 -m trailhead`. These are acceptance examples,
-not claims about existing behavior:
+The first release is implemented. The interface is `python3 -m trailhead`;
+these are its acceptance examples and the behavior it was built to:
 
 ```console
 python3 -m trailhead --data ./tasks.json add "Write the release notes"
@@ -56,7 +57,7 @@ python3 -m trailhead --data ./tasks.json done 1
 python3 -m trailhead --data ./tasks.json list --all
 ```
 
-The first release should deliver:
+The first release delivers:
 
 1. `add TITLE`: preserve the non-empty title, allocate a positive integer ID
    that is never reused, persist the task, and print its ID.
@@ -96,8 +97,7 @@ Do not delete tasks or add destructive bulk commands in the first release.
 ## Implementation and verification expectations
 
 Use a `trailhead/` package with a module entry point and `tests/` containing
-standard-library `unittest` tests. The intended verification commands, once the
-corresponding files exist, are:
+standard-library `unittest` tests. The verification commands are:
 
 ```console
 python3 -m compileall -q trailhead tests
