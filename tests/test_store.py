@@ -89,5 +89,41 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(os.listdir(self.dir), ["tasks.json"])
 
 
+class ConcurrentChangeTests(unittest.TestCase):
+    setUp = StoreTests.setUp
+    write_raw = StoreTests.write_raw
+
+    def tmp_files(self):
+        return [n for n in os.listdir(self.dir) if n.endswith(".tmp")]
+
+    def test_changed_store_rejected(self):
+        store.save(self.path, store.load(self.path))
+        data = store.load(self.path)
+        other = b'{"version": 1, "next_id": 5, "tasks": []}\n'
+        with open(self.path, "wb") as handle:
+            handle.write(other)
+        store.add_task(data, "x")
+        with self.assertRaisesRegex(store.StoreError, "store changed since it was read"):
+            store.save(self.path, data)
+        with open(self.path, "rb") as handle:
+            self.assertEqual(handle.read(), other)
+        self.assertEqual(self.tmp_files(), [])
+
+    def test_missing_file_created_by_other_writer(self):
+        data = store.load(self.path)
+        self.write_raw('{"version": 1, "next_id": 1, "tasks": []}')
+        with self.assertRaisesRegex(store.StoreError, "changed"):
+            store.save(self.path, data)
+
+    def test_repeated_saves_and_plain_dict(self):
+        data = store.load(self.path)
+        store.add_task(data, "a")
+        store.save(self.path, data)
+        store.add_task(data, "b")
+        store.save(self.path, data)
+        self.assertEqual(len(store.load(self.path)["tasks"]), 2)
+        store.save(self.path, dict(data))
+
+
 if __name__ == "__main__":
     unittest.main()

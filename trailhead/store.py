@@ -9,6 +9,7 @@ so task IDs are never reused. Invalid data raises ``StoreError`` and the file
 is never modified by ``load``.
 """
 
+import hashlib
 import json
 import os
 import tempfile
@@ -20,8 +21,26 @@ class StoreError(Exception):
     """Raised when the store file is invalid or cannot be saved."""
 
 
+class _Store(dict):
+    """A store dict that remembers the file content it was loaded from."""
+
+    fingerprint = None
+
+
 def _empty():
-    return {"version": VERSION, "next_id": 1, "tasks": []}
+    return _Store(version=VERSION, next_id=1, tasks=[])
+
+
+def _digest(raw):
+    return None if raw is None else hashlib.sha256(raw).hexdigest()
+
+
+def _read_bytes(path):
+    try:
+        with open(path, "rb") as handle:
+            return handle.read()
+    except FileNotFoundError:
+        return None
 
 
 def _is_int(value):
@@ -62,22 +81,37 @@ def _validate(data):
 def load(path):
     """Return the store at ``path``; a missing file yields an empty store."""
     try:
-        with open(path, "r", encoding="utf-8") as handle:
-            raw = handle.read()
-    except FileNotFoundError:
-        return _empty()
+        raw = _read_bytes(path)
+        if raw is None:
+            return _empty()
+        text = raw.decode("utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise StoreError(f"cannot read {path}: {exc}") from exc
     try:
-        data = json.loads(raw)
+        data = json.loads(text)
     except ValueError as exc:
         raise StoreError(f"invalid JSON in {path}: {exc}") from exc
-    return _validate(data)
+    _validate(data)
+    loaded = _Store(data)
+    loaded.fingerprint = _digest(raw)
+    return loaded
 
 
 def save(path, data):
-    """Atomically write ``data`` to ``path`` via a same-directory temp file."""
+    """Atomically write ``data`` to ``path`` via a same-directory temp file.
+
+    Data returned by ``load`` is rejected if the file changed since it was
+    read (best-effort detection, not locking).
+    """
     _validate(data)
+    tracked = isinstance(data, _Store)
+    if tracked:
+        try:
+            current = _digest(_read_bytes(path))
+        except OSError as exc:
+            raise StoreError(f"cannot save {path}: {exc}") from exc
+        if current != data.fingerprint:
+            raise StoreError("store changed since it was read")
     directory = os.path.dirname(os.path.abspath(path))
     try:
         fd, tmp_path = tempfile.mkstemp(
@@ -92,6 +126,8 @@ def save(path, data):
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(tmp_path, path)
+        if tracked:
+            data.fingerprint = _digest(_read_bytes(path))
     except BaseException as exc:
         try:
             os.unlink(tmp_path)

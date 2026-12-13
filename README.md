@@ -31,7 +31,9 @@ or `--data PATH`):
 A missing file is an empty store. `next_id` only grows, so IDs are never reused.
 Malformed or unsupported data is rejected with a `trailhead: ...` message on
 stderr and exit code 1, and the file is never modified. Saves are atomic.
-Concurrent writers are not supported.
+A save fails with `trailhead: store changed since it was read` if the file
+changed after it was read. This is best-effort detection, not concurrency
+safety: there is no locking, and a small window remains before the write.
 
 ## Product goal
 

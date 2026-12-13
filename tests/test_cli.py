@@ -3,6 +3,11 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import io
+from contextlib import redirect_stderr
+from unittest import mock
+
+from trailhead import cli, store
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -78,6 +83,28 @@ class CliTests(unittest.TestCase):
             for cmd in (("add", "x"), ("list",)):
                 self.assert_failure(run("--data", self.path, *cmd))
                 self.assertEqual(self.read(), text.encode())
+
+
+class CliConcurrentTests(unittest.TestCase):
+    setUp = CliTests.setUp
+    read = CliTests.read
+
+    def test_changed_store_in_process(self):
+        other = b'{"version": 1, "next_id": 9, "tasks": []}\n'
+        real_save = store.save
+
+        def racing_save(path, data):
+            with open(path, "wb") as handle:
+                handle.write(other)
+            real_save(path, data)
+
+        err = io.StringIO()
+        with mock.patch.object(store, "save", racing_save), redirect_stderr(err):
+            code = cli.main(["--data", self.path, "add", "x"])
+        self.assertEqual(code, 1)
+        self.assertEqual(err.getvalue(), "trailhead: store changed since it was read\n")
+        self.assertEqual(self.read(), other)
+        self.assertEqual([n for n in os.listdir(self.dir) if n.endswith(".tmp")], [])
 
 
 if __name__ == "__main__":
