@@ -60,6 +60,9 @@ The first release should deliver:
    that is never reused, persist the task, and print its ID.
 2. `list`: show incomplete tasks ordered by ID; `list --all` also shows completed
    tasks and distinguishes their state. An empty list is a successful result.
+   `list --json` (combinable with `--all`) prints a JSON array of
+   `{"id": int, "title": str, "done": bool}` objects sorted by ID (`[]` when
+   empty). Scripts should use it instead of reading `tasks.json` directly.
 3. `done ID`: complete an existing task. Repeating it is safe and successful;
    an unknown ID fails clearly without modifying the file.
 4. `--data PATH`: select the JSON store explicitly. The default is `tasks.json`

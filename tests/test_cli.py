@@ -52,6 +52,30 @@ class CliTests(unittest.TestCase):
             run("--data", self.path, "list", "--all").stdout, "1  [x] a\n2  [ ] b\n"
         )
 
+    def test_list_json_shape_order_and_all(self):
+        import json
+        run("--data", self.path, "add", "a")
+        run("--data", self.path, "add", "b")
+        data = json.loads(self.read())
+        data["tasks"][0]["done"] = True
+        with open(self.path, "w") as handle:
+            json.dump(data, handle)
+        before = self.read()
+        default = run("--data", self.path, "list", "--json")
+        self.assertEqual(json.loads(default.stdout), [{"id": 2, "title": "b", "done": False}])
+        everything = run("--data", self.path, "list", "--all", "--json")
+        self.assertEqual(
+            json.loads(everything.stdout),
+            [{"id": 1, "title": "a", "done": True}, {"id": 2, "title": "b", "done": False}],
+        )
+        self.assertEqual(self.read(), before)
+        self.assertEqual(run("--data", self.path, "list").stdout, "2  [ ] b\n")
+
+    def test_list_json_empty_store(self):
+        result = run("--data", self.path, "list", "--json")
+        self.assertEqual((result.returncode, result.stdout), (0, "[]\n"))
+        self.assertFalse(os.path.exists(self.path))
+
     def test_empty_list_and_list_never_writes(self):
         result = run("--data", self.path, "list")
         self.assertEqual((result.returncode, result.stdout), (0, ""))
