@@ -71,6 +71,8 @@ def _run(args):
 
 
 def main(argv=None):
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
     args = _build_parser().parse_args(argv)
     try:
         return _run(args)
