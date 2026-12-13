@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import subprocess
@@ -5,7 +6,7 @@ import sys
 import tempfile
 import unittest
 import io
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
 from trailhead import cli, store
@@ -199,6 +200,22 @@ class CliConcurrentTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(err.getvalue(), "trailhead: store changed since it was read\n")
         self.assertEqual(self.read(), other)
+        self.assertEqual([n for n in os.listdir(self.dir) if n.endswith(".tmp")], [])
+
+    def test_save_enospc_in_process(self):
+        original = b'{"version": 1, "next_id": 1, "tasks": []}\n'
+        with open(self.path, "wb") as handle:
+            handle.write(original)
+        err = io.StringIO()
+        out = io.StringIO()
+        enospc = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        with mock.patch.object(store.os, "fsync", side_effect=enospc), \
+                redirect_stderr(err), redirect_stdout(out):
+            code = cli.main(["--data", self.path, "add", "x"])
+        self.assertEqual(code, 1)
+        self.assertTrue(err.getvalue().startswith("trailhead: cannot save "))
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(self.read(), original)
         self.assertEqual([n for n in os.listdir(self.dir) if n.endswith(".tmp")], [])
 
     def test_list_escapes_control_characters(self):
