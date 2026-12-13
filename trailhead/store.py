@@ -1,0 +1,110 @@
+"""Versioned JSON task store with atomic saves.
+
+Format v1::
+
+    {"version": 1, "next_id": N, "tasks": [{"id": int, "title": str, "done": bool}]}
+
+A missing file is an empty store with ``next_id`` 1. ``next_id`` only grows,
+so task IDs are never reused. Invalid data raises ``StoreError`` and the file
+is never modified by ``load``.
+"""
+
+import json
+import os
+import tempfile
+
+VERSION = 1
+
+
+class StoreError(Exception):
+    """Raised when the store file is invalid or cannot be saved."""
+
+
+def _empty():
+    return {"version": VERSION, "next_id": 1, "tasks": []}
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _validate(data):
+    if not isinstance(data, dict):
+        raise StoreError("store must be a JSON object")
+    version = data.get("version")
+    if version is None:
+        raise StoreError("store is missing a version")
+    if not _is_int(version) or version != VERSION:
+        raise StoreError(f"unsupported store version: {version!r}")
+    next_id = data.get("next_id")
+    tasks = data.get("tasks")
+    if not _is_int(next_id) or next_id < 1:
+        raise StoreError("next_id must be a positive integer")
+    if not isinstance(tasks, list):
+        raise StoreError("tasks must be a list")
+    seen = set()
+    for task in tasks:
+        if not isinstance(task, dict):
+            raise StoreError("each task must be an object")
+        task_id = task.get("id")
+        if not _is_int(task_id) or task_id < 1 or task_id >= next_id:
+            raise StoreError("task id must be a positive integer below next_id")
+        if task_id in seen:
+            raise StoreError(f"duplicate task id: {task_id}")
+        seen.add(task_id)
+        if not isinstance(task.get("title"), str):
+            raise StoreError("task title must be a string")
+        if not isinstance(task.get("done"), bool):
+            raise StoreError("task done must be a boolean")
+    return data
+
+
+def load(path):
+    """Return the store at ``path``; a missing file yields an empty store."""
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            raw = handle.read()
+    except FileNotFoundError:
+        return _empty()
+    except (OSError, UnicodeDecodeError) as exc:
+        raise StoreError(f"cannot read {path}: {exc}") from exc
+    try:
+        data = json.loads(raw)
+    except ValueError as exc:
+        raise StoreError(f"invalid JSON in {path}: {exc}") from exc
+    return _validate(data)
+
+
+def save(path, data):
+    """Atomically write ``data`` to ``path`` via a same-directory temp file."""
+    _validate(data)
+    directory = os.path.dirname(os.path.abspath(path))
+    try:
+        fd, tmp_path = tempfile.mkstemp(
+            dir=directory, prefix=".trailhead-", suffix=".tmp"
+        )
+    except OSError as exc:
+        raise StoreError(f"cannot save {path}: {exc}") from exc
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except BaseException as exc:
+        try:
+            os.unlink(tmp_path)
+        except FileNotFoundError:
+            pass
+        if isinstance(exc, OSError):
+            raise StoreError(f"cannot save {path}: {exc}") from exc
+        raise
+
+
+def add_task(data, title):
+    """Append a not-done task to ``data`` and return it."""
+    task = {"id": data["next_id"], "title": title, "done": False}
+    data["tasks"].append(task)
+    data["next_id"] += 1
+    return task
